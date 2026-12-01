@@ -103,6 +103,7 @@ function TeamWorkspace({email,userId}:{email:string;userId:string}) {
    </div>
   </div>
   {error&&<div className="notice error"><AlertCircle size={15}/>{error}</div>}{notice&&<div className="notice">{notice}</div>}{!owner&&!superOwner&&<div className="notice error">Team management is available to the Owner and Super Owner only.</div>}
+  {superOwner&&<div className="notice" style={{marginTop:16}}><LockKeyhole size={15}/><span>Inviting new members is reserved for the Owner. You can promote active Managers to Admin from the team list below.</span></div>}
   {owner&&<form onSubmit={invite} style={{display:"grid",gap:10,padding:15,border:"1px solid var(--line)",borderRadius:14,marginTop:16}}>
    <div><b style={{fontSize:13}}>Add a team member</b><p className="module-note" style={{margin:"4px 0 0"}}>New members are added with Manager access. You can promote them later.</p></div>
    <input type="text" placeholder="Member name (optional)" value={inviteName} onChange={e=>setInviteName(e.target.value)} style={{height:42,border:"1px solid var(--line)",borderRadius:9,padding:"0 11px"}}/>
