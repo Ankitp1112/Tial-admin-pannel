@@ -76,3 +76,14 @@
 
 /* TIAL mobile navigation: opaque drawer with a dedicated backdrop */
 @media(max-width:720px){.sidebar{background:#fff!important;opacity:1!important;isolation:isolate;z-index:40}.sidebar-backdrop{position:fixed;inset:0;z-index:35;border:0;padding:0;background:rgba(35,25,31,.28);cursor:pointer}.sidebar.open{left:0}}
+
+/* Prevent horizontal overflow in compact account and integration panels */
+@media(max-width:720px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .shell,.main,.content,.panel,.module-workspace{min-width:0;max-width:100%}
+  .content{width:100%;padding-left:12px;padding-right:12px}
+  .connection-grid,.integration-grid{grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0}
+  .connection-grid>div{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+  .connection-grid b{overflow-wrap:anywhere;word-break:break-word}
+  .module-workspace .panel-head{min-width:0;flex-wrap:wrap}
+}
