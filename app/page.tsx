@@ -89,7 +89,19 @@ function TeamWorkspace({email,userId}:{email:string;userId:string}) {
  const label=(r:string)=>r==="super_owner"?"Super Owner":r.charAt(0).toUpperCase()+r.slice(1);
  return <section className="panel module-workspace">
   <div className="panel-head"><div><h3>Team access</h3><p>Invite, promote and manage TIAL Admin members</p></div><button className="filter-btn" onClick={refresh} disabled={busy==="load"}><RefreshCw size={15}/></button></div>
-  <div className="connection-grid"><div><small>Signed in as</small><b>{email}</b></div><div><small>Your access level</small><b>{label(role)}</b></div><div><small>Active members</small><b>{rows.filter(r=>r.is_active).length}</b></div></div>
+  <div className="connection-grid"><div><small>Signed in as</small><b>{email}</b></div><div><small>Your access level</small><b>{role?label(role):busy==="load"?"Loading role…":"Role unavailable"}</b></div><div><small>Active members</small><b>{rows.filter(r=>r.is_active).length}</b></div></div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:9,marginTop:14}}>
+   {(["owner","super_owner","admin","manager"] as const).map(level=><div key={level} style={{border:"1px solid var(--line)",borderRadius:11,padding:12,background:"#fcf7f8",minWidth:0}}><small style={{display:"block",fontSize:10,color:"var(--muted)",marginBottom:5}}>{label(level)}</small><b style={{fontSize:18}}>{rows.filter(r=>r.is_active&&r.role===level).length}</b><small style={{display:"block",fontSize:9,color:"var(--muted)"}}>active {label(level)}{rows.filter(r=>r.is_active&&r.role===level).length===1?"":"s"}</small></div>)}
+  </div>
+  <div style={{marginTop:14,padding:13,border:"1px solid var(--line)",borderRadius:12,background:"#fff"}}>
+   <b style={{fontSize:12}}>TIAL access hierarchy</b>
+   <div style={{display:"grid",gap:8,marginTop:10,fontSize:11}}>
+    <div><b>1. Owner</b><span style={{color:"var(--muted)"}}> — full control, invites members and assigns roles</span></div>
+    <div><b>2. Super Owner</b><span style={{color:"var(--muted)"}}> — manages team; promotes Managers to Admin only</span></div>
+    <div><b>3. Admin</b><span style={{color:"var(--muted)"}}> — administrative access</span></div>
+    <div><b>4. Manager</b><span style={{color:"var(--muted)"}}> — default role for new invitations</span></div>
+   </div>
+  </div>
   {error&&<div className="notice error"><AlertCircle size={15}/>{error}</div>}{notice&&<div className="notice">{notice}</div>}{!owner&&!superOwner&&<div className="notice error">Team management is available to the Owner and Super Owner only.</div>}
   {owner&&<form onSubmit={invite} style={{display:"grid",gap:10,padding:15,border:"1px solid var(--line)",borderRadius:14,marginTop:16}}>
    <div><b style={{fontSize:13}}>Add a team member</b><p className="module-note" style={{margin:"4px 0 0"}}>New members are added with Manager access. You can promote them later.</p></div>
