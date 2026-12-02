@@ -100,7 +100,7 @@ export default function ReviewsWorkspace({
     [rows, filter],
   );
 
-  const set = (key: keyof Draft, value: string | number | boolean | null) => {
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
 
@@ -343,7 +343,7 @@ export default function ReviewsWorkspace({
               <input type="url" value={String(draft.media_url || "")} onChange={(e) => set("media_url", e.target.value)} placeholder="Optional media URL"/>
             </label>
             <label>Media type
-              <select value={draft.media_type || "image"} onChange={(e) => set("media_type", e.target.value)}>
+              <select value={draft.media_type || "image"} onChange={(e) => set("media_type", e.target.value as Draft["media_type"])}>
                 <option value="image">Photo</option><option value="video">Video</option>
               </select>
             </label>
