@@ -155,7 +155,7 @@ export default function ReviewsWorkspace({
         if (media.startsWith("[")) {
           try { const parsedMedia = JSON.parse(media); media = Array.isArray(parsedMedia) ? String(parsedMedia[0] ?? "") : media; } catch {}
         }
-        media = media.split(/\\s*,\\s*/)[0].replace(/^\\"|\\"$/g, "");
+        media = media.split(/,\\s*/)[0].replace(/^"|"$/g, "");
         const video = pick("video_url");
         if (video) media = video;
         const mediaType = video ? "video" : media ? "image" : null;
