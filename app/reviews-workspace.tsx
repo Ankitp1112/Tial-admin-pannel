@@ -165,11 +165,12 @@ export default function ReviewsWorkspace({
         const publishedRaw = pick("published", "is_published", "curated", "status");
         const verifiedRaw = pick("verified", "verified_purchase", "is_verified", "verified_buyer");
         const externalId = pick("id", "review_id", "reviewid");
+        const typeRaw = pick("review_type", "type").toLowerCase();
         const fingerprint = [customer, reviewText, reviewDate, rating, productHandle || productTitle].join("|");
         return {
           source: "judgeme_import",
           source_review_id: externalId || stableHash(fingerprint),
-          review_type: pick("review_type", "type").toLowerCase().includes("store") || (!productTitle && !productHandle && !productUrl) ? "brand" : "product",
+          review_type: typeRaw.includes("store") || typeRaw.includes("brand") || (!typeRaw && !productTitle && !productHandle && !productUrl) ? "brand" : "product",
           customer_name: customer.slice(0, 80),
           review_title: title.slice(0, 120) || null,
           review_text: reviewText.slice(0, 2500),
