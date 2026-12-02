@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Check, Edit3, Plus, RefreshCw, Star, Trash2, X } from "lucide-react";
+import { Check, Edit3, Plus, RefreshCw, Star, Trash2, Upload, X } from "lucide-react";
 
 type ReviewRow = {
   id: string;
@@ -44,6 +44,35 @@ const freshDraft = (): Draft => ({
   sort_order: 0,
 });
 
+function parseCsv(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (char === '"' && quoted && source[i + 1] === '"') { value += '"'; i++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === "," && !quoted) { row.push(value); value = ""; }
+    else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && source[i + 1] === "\n") i++;
+      row.push(value); value = "";
+      if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+      row = [];
+    } else value += char;
+  }
+  row.push(value);
+  if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+const truthy = (value: string) => ["true", "1", "yes", "y", "published", "ok", "verified"].includes(value.trim().toLowerCase());
+const stableHash = (value: string) => {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+  return (hash >>> 0).toString(16);
+};
+
 export default function ReviewsWorkspace({
   rows,
   loading,
@@ -63,6 +92,8 @@ export default function ReviewsWorkspace({
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
 
   const visible = useMemo(
     () => rows.filter((row) => filter === "all" || (filter === "published" && row.is_published) || (filter === "pending" && !row.is_published) || (filter === "product" && row.review_type === "product") || (filter === "brand" && row.review_type === "brand")),
@@ -95,6 +126,95 @@ export default function ReviewsWorkspace({
     });
     setNotice("");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const importCsv = async (file?: File) => {
+    if (!file) return;
+    setImporting(true);
+    setImportNotice("");
+    try {
+      const parsed = parseCsv(await file.text());
+      if (parsed.length < 2) throw new Error("The CSV file has no review rows.");
+      const headers = parsed[0].map((header) => header.replace(/^\\uFEFF/, "").trim().toLowerCase().replace(/[ -]+/g, "_"));
+      const records = parsed.slice(1).map((cells) => {
+        const row = Object.fromEntries(headers.map((header, index) => [header, String(cells[index] ?? "").trim()]));
+        const pick = (...keys: string[]) => {
+          for (const key of keys) if (row[key]) return row[key];
+          return "";
+        };
+        const customer = pick("reviewer_name", "reviewer", "customer_name", "name", "author");
+        const reviewText = pick("body", "review", "review_text", "content", "comment");
+        if (!customer || !reviewText) return null;
+        const ratingValue = Number(pick("rating", "stars", "score") || 5);
+        const rating = Number.isFinite(ratingValue) ? Math.max(1, Math.min(5, Math.round(ratingValue))) : 5;
+        const productTitle = pick("product_title", "product_name", "product");
+        const productHandle = pick("product_handle", "handle");
+        const productUrl = pick("product_url", "url");
+        const title = pick("title", "review_title", "headline");
+        let media = pick("picture_urls", "picture_url", "photo_url", "image_url", "media_url", "pictures");
+        if (media.startsWith("[")) {
+          try { const parsedMedia = JSON.parse(media); media = Array.isArray(parsedMedia) ? String(parsedMedia[0] ?? "") : media; } catch {}
+        }
+        media = media.split(/\\s*,\\s*/)[0].replace(/^\\"|\\"$/g, "");
+        const video = pick("video_url");
+        if (video) media = video;
+        const mediaType = video ? "video" : media ? "image" : null;
+        const rawDate = pick("created_at", "review_date", "date", "created");
+        const parsedDate = rawDate ? new Date(rawDate) : new Date();
+        const reviewDate = Number.isNaN(parsedDate.getTime()) ? today() : parsedDate.toISOString().slice(0, 10);
+        const publishedRaw = pick("published", "is_published", "curated", "status");
+        const verifiedRaw = pick("verified", "verified_purchase", "is_verified", "verified_buyer");
+        const externalId = pick("id", "review_id", "reviewid");
+        const fingerprint = [customer, reviewText, reviewDate, rating, productHandle || productTitle].join("|");
+        return {
+          source: "judgeme_import",
+          source_review_id: externalId || stableHash(fingerprint),
+          review_type: pick("review_type", "type").toLowerCase().includes("store") || (!productTitle && !productHandle && !productUrl) ? "brand" : "product",
+          customer_name: customer.slice(0, 80),
+          review_title: title.slice(0, 120) || null,
+          review_text: reviewText.slice(0, 2500),
+          rating,
+          product_title: productTitle || null,
+          product_handle: productHandle || null,
+          product_url: productUrl || null,
+          product_image_url: pick("product_image_url", "product_image") || null,
+          media_url: media || null,
+          media_type: mediaType,
+          is_verified_purchase: truthy(verifiedRaw),
+          is_published: truthy(publishedRaw),
+          is_featured: false,
+          review_date: reviewDate,
+          sort_order: 0,
+          created_by: userId,
+          updated_by: userId,
+        };
+      }).filter(Boolean) as Record<string, any>[];
+      if (!records.length) throw new Error("No valid review rows were found. Check that the CSV includes reviewer name and review body columns.");
+      let inserted = 0;
+      let duplicates = 0;
+      for (let offset = 0; offset < records.length; offset += 200) {
+        const batch = records.slice(offset, offset + 200);
+        const ids = batch.map((row) => row.source_review_id).filter(Boolean);
+        const existing = ids.length
+          ? await supabase.from("tial_reviews").select("source_review_id").eq("source", "judgeme_import").in("source_review_id", ids)
+          : { data: [], error: null };
+        if (existing.error) throw existing.error;
+        const known = new Set((existing.data ?? []).map((row: any) => row.source_review_id));
+        const fresh = batch.filter((row) => !known.has(row.source_review_id));
+        duplicates += batch.length - fresh.length;
+        if (fresh.length) {
+          const result = await supabase.from("tial_reviews").insert(fresh);
+          if (result.error) throw result.error;
+          inserted += fresh.length;
+        }
+      }
+      setImportNotice("Imported " + inserted + " reviews. Skipped " + duplicates + " duplicates. Published status and verified status were carried over only when the CSV included those fields.");
+      await onRefresh();
+    } catch (error: any) {
+      setImportNotice(error?.message || "Could not import this CSV file.");
+    } finally {
+      setImporting(false);
+    }
   };
 
   const reset = () => {
@@ -169,6 +289,12 @@ export default function ReviewsWorkspace({
 
   return (
     <div className="reviews-workspace">
+      <section className="reviews-import">
+        <div><span className="reviews-kicker">BRING YOUR EXISTING FEEDBACK</span><b>Import reviews from Judge.me</b><p>Upload a Judge.me CSV export to bring existing product and store reviews into this gallery. Duplicate review IDs are skipped.</p></div>
+        <label className="reviews-import-button"><Upload size={14}/>{importing ? "Importing…" : "Choose CSV"}<input type="file" accept=".csv,text/csv" disabled={importing} onChange={(event) => { importCsv(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
+        {importNotice && <p className="reviews-import-notice" role="status">{importNotice}</p>}
+      </section>
+
       <div className="reviews-summary">
         <div><small>All reviews</small><strong>{rows.length}</strong><span>Unlimited entries · no artificial cap</span></div>
         <div><small>Published</small><strong>{rows.filter((row) => row.is_published).length}</strong><span>Visible in the customer gallery</span></div>
