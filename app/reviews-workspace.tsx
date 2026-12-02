@@ -162,7 +162,8 @@ export default function ReviewsWorkspace({
         const rawDate = pick("created_at", "review_date", "date", "created");
         const parsedDate = rawDate ? new Date(rawDate) : new Date();
         const reviewDate = Number.isNaN(parsedDate.getTime()) ? today() : parsedDate.toISOString().slice(0, 10);
-        const publishedRaw = pick("published", "is_published", "curated", "status");
+        const statusRaw = pick("status");
+        const publishedRaw = statusRaw || pick("published", "is_published", "curated");
         const verifiedRaw = pick("verified", "verified_purchase", "is_verified", "verified_buyer");
         const externalId = pick("id", "review_id", "reviewid");
         const typeRaw = pick("review_type", "type").toLowerCase();
