@@ -65,7 +65,7 @@ export default function ReviewsWorkspace({
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const visible = useMemo(
-    () => rows.filter((row) => filter === "all" || (filter === "published" ? row.is_published : !row.is_published) || (filter === "product" ? row.review_type === "product" : false) || (filter === "brand" ? row.review_type === "brand" : false)),
+    () => rows.filter((row) => filter === "all" || (filter === "published" && row.is_published) || (filter === "pending" && !row.is_published) || (filter === "product" && row.review_type === "product") || (filter === "brand" && row.review_type === "brand")),
     [rows, filter],
   );
 
