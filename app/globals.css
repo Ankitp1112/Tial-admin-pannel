@@ -117,3 +117,11 @@
  .reviews-list-actions{width:100%}
  .reviews-list-actions select{flex:1}
 }
+
+.reviews-import{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:15px 17px;border:1px solid #ead7df;border-radius:14px;background:linear-gradient(115deg,#fff8fa,#fff)}
+.reviews-import>div b{display:block;margin:4px 0;color:var(--ink);font:800 12px Manrope}
+.reviews-import>div p{max-width:700px;margin:0;color:var(--muted);font-size:9px;line-height:1.55}
+.reviews-import-button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #b97890;border-radius:9px;background:#b97890;color:#fff;font:700 9px 'DM Sans';cursor:pointer;white-space:nowrap}
+.reviews-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.reviews-import-notice{grid-column:1/-1;margin:0;padding:9px 11px;border-radius:8px;background:#f7e7ec;color:#8f526c;font-size:9px;line-height:1.5}
+@media(max-width:720px){.reviews-import{grid-template-columns:1fr}.reviews-import-button{justify-self:start}.reviews-import-notice{grid-column:auto}}
